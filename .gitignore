@@ -6,3 +6,9 @@ node_modules/
 re/oracle*/
 re/*.run.log
 re/oracle0.time
+# memory dumps from the harness (regenerable)
+/P.buf*
+/P.dump*
+/P.idx
+/P.json
+/P.pal
