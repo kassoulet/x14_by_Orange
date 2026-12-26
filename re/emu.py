@@ -147,6 +147,8 @@ def pit_read():
     if st['rd'] == 0: st['lat'] = None
     return b
 pit = []
+FINE = os.environ.get('FINE') == '1'   # FINE=1: real retrace (2 scan lines at the end of the period) and exact interrupt delivery during retrace polls (see NOTES 'Native-rate reference'); default = the old coarse model (0.93 window, 60 us per poll)
+LINE = 800 / 25.175e6; irqstop = [0]; polleip = [0]
 def refresh_per():
     hzper[0] = 1 / refresh_hz(); return hzper[0]
 def refresh_hz():
@@ -162,7 +164,16 @@ def refresh_hz():
 def _in(uc, port, size, _):
     portlog[('in', port)] += 1
     if port == 0x3da:   # retrace from virtual time (70 Hz); every poll warps the clock 60 us so spin loops stay cheap
-        warp[0] += 60e-6; t = vt[0] + warp[0]; per = hzper[0] or refresh_per(); return 9 if (t % per) / per > 0.93 else 0
+        per = hzper[0] or refresh_per()
+        if FINE:   # one poll costs 1 us; a poll loop (same address again) runs on to the next event: start or end of the retrace, or a due PIT interrupt, which is then delivered at once
+            t = vnow(); ph = t % per; w0 = per - 2 * LINE; nx = pitst['next']; eip = ireg('EIP'); d = 1e-6
+            if eip == polleip[0]:
+                d = max(d, (w0 if ph < w0 else per) - ph + 0.2e-6)
+                if nx is not None and nx > t: d = min(d, nx - t + 0.1e-6)
+            polleip[0] = eip; warp[0] += d; t = vnow()
+            if nx is not None and t >= nx and uc.reg_read(UC_X86_REG_EFLAGS) & 0x200: irqstop[0] = 1; uc.emu_stop()
+            return 9 if t % per >= w0 else 0
+        warp[0] += 60e-6; t = vt[0] + warp[0]; return 9 if (t % per) / per > 0.93 else 0
     if port == 0x3c9:
         v = pal[pstate['ri']][pstate['rcomp']]; pstate['rcomp'] += 1
         if pstate['rcomp'] == 3: pstate['rcomp'] = 0; pstate['ri'] = (pstate['ri'] + 1) & 255
@@ -197,7 +208,9 @@ def _out(uc, port, size, val, _):
     elif port == 0x3c8: pstate['wi'] = val & 255; pstate['comp'] = 0
     elif port == 0x3c7: pstate['ri'] = val & 255; pstate['rcomp'] = 0
     ports[port] = val
+vskip = [0]   # 1 = VRAM writes are dropped (passes whose picture is not captured, fx_oracle.py NTH)
 def _wr(uc, access, addr, size, val, _):
+    if vskip[0]: return
     o = addr - 0xa0000
     for i in range(size): wmode(o + i, (val >> (8 * i)) & 255)
 def wmode(o, b):

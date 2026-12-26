@@ -7,14 +7,11 @@
 //   overlay (0x25c05, once at order 6): 16 rows x 160 from [e2c0 + 0xa0 + 0x140 row] through the colour table f6c0 into 3 planes, OR-ed into the last 16 source rows at the blit.
 //   palette (0x25fe3): ramps (i * step) >> 8 over the base palette, steps [f9c8,f9cc,f9d0] = 256, decremented per tick from order 8 row >= 0x20 (fade out).
 import { pos } from './timeline.js';
-import { VSYNC, to8, load } from './common.js';
-import { SCHED } from './sched.js';
+import { VSYNC, to8, load, passes } from './common.js';
 import { entryTime } from './entries.js';
 import { display } from './fx00.js';
-export const E = { v: null };
 let S, MAP, TEX0, LUT, OVSRC, CT, PAL0, BUF0;
 export async function init(a) {
-  E.v ??= entryTime(1);
   const d = await load(a, 'assets/fx01.bin'), dv = new DataView(d.buffer, d.byteOffset); let o = 0;
   S = new Int32Array(4096); for (let i = 0; i < 4096; i++) S[i] = dv.getInt32(4 * i, true); o = 0x4000;
   MAP = new Uint16Array(19200); for (let i = 0; i < 19200; i++) MAP[i] = dv.getUint16(o + 2 * i, true); o += 0x9600;
@@ -57,26 +54,19 @@ export function tick(t, order, row) {
   if (t.flag) { t.size[0] += 0x200; t.size[1] += 0xe0; t.size[2] += 0xc0; }
   if (order === 8 && row >= 0x20 && t.pal[0]) { t.pal[0]--; t.pal[1]--; t.pal[2]--; }
 }
-// Player schedule: the HARNESS' per-pass schedule (sched.js, fitted: ticks per pass 3..5 and pass times are machine dependent, not derived). TK[n] ISR ticks happen between record n-1 and n
-// (TK[0] = the 7 ticks before the first top), evenly spread in time; ORD[n] = order at the top of pass n; the picture of pass n is shown from PT[n] (frame record).
-const CK = 32; let chk = [];
-const cp = s => ({ ...s, buf: s.buf.slice(), tex: s.tex.slice(), off: [...s.off] });
-const cpt = t => ({ ph: [...t.ph], flag: t.flag, size: [...t.size], pal: [...t.pal] });
-function replay(k) {   // state after pass k: [s, tick state before the pass k]
-  const c0 = chk[Math.min(Math.floor(k / CK), chk.length - 1)];
-  let s, t, n; if (c0) { s = cp(c0.s); t = cpt(c0.t); n = c0.n; } else { s = init0(); t = tick0(); n = -1; }
-  while (n < k) {
-    n++; const S = SCHED.fx1, j0 = S.TK[n] - (n ? S.TM[n - 1] : 0), t1 = S.PT[n], t0 = n ? S.PT[n - 1] : t1 - 0.1;
-    for (let q = 1; q <= j0; q++) { const p = pos(t0 + (t1 - t0) * q / j0); tick(t, p.order, p.row); }
-    const tm = S.TM[n]; for (let q = 1; q <= tm; q++) { const p = pos(t1 + 0.01 * q); tick(t, p.order, p.row); }   // pending sizes read at the top, phases when the table is built
-    pass(s, { order: S.ORD[n], ph: t.ph, size: S.FILL[n], adv: S.ADV[n] });
-    if (n % CK === CK - 1) chk[(n + 1) / CK] = { s: cp(s), t: cpt(t), n };
-    if (n === k) return [s, t];
-  }
+// Player: one pass per refresh, one ISR tick between two passes (see fx00.js). Pass k starts at START + k / VSYNC and is shown one refresh later (START measured with re/fx_oracle.py FINE=1 at 200 MIPS).
+// A pass uses up the pending fill sizes [f9e4..] (0x25ea3 clears them).
+export const START = entryTime(1);
+export const first = () => ({ ...init0(), t: tick0() });
+const copy = s => ({ ...s, buf: s.buf.slice(), tex: s.tex.slice(), off: [...s.off], t: { ph: [...s.t.ph], flag: s.t.flag, size: [...s.t.size], pal: [...s.t.pal] } });
+export function step(s, k, start = START, posAt = pos) {   // pass k of the player, from the state after pass k - 1 (start, posAt: the emulator run's clock, tools/nativecheck.mjs)
+  const p = posAt(start + k / VSYNC); if (k) tick(s.t, p.order, p.row);
+  pass(s, { order: p.order, ph: s.t.ph, size: s.t.size }); s.t.size = [0, 0, 0];
 }
+const stateAt = passes(first, copy, (s, k) => step(s, k));
 export function render(t, ctx) {
-  ctx.h = 400; ctx.w = 320; const PT = SCHED.fx1.PT; let k = -1; while (k + 1 < PT.length && PT[k + 1] <= t) k++; ctx.pal.fill(0);
+  ctx.h = 400; ctx.w = 320; ctx.pal.fill(0); const k = Math.floor((t - START) * VSYNC) - 1;
   if (k < 0) { ctx.idx.fill(0, 0, 320 * 400); return true; }
-  const [s, tk] = replay(k), p6 = new Uint8Array(768); palette(tk.pal, p6); for (let i = 0; i < 768; i++) ctx.pal[i] = to8(p6[i]);
+  const s = stateAt(k), p6 = new Uint8Array(768); palette(s.t.pal, p6); for (let i = 0; i < 768; i++) ctx.pal[i] = to8(p6[i]);
   show(s, ctx.idx); return true;
 }

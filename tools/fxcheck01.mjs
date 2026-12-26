@@ -22,7 +22,8 @@ function cands(s, f) {   // all candidates j = 0..J for pass f from state s (s.o
 }
 const merge = (cs, pick) => { const c = cl(cs[0]); for (let p = 0; p < 3; p++) { c.buf.set(cs[pick[p]].buf.subarray(p * 19200, (p + 1) * 19200), p * 19200); c.tex.set(cs[pick[p]].tex.subarray(p * 0x10000, (p + 1) * 0x10000), p * 0x10000); } return c; };
 const dflt = dpl => [0, 1, 2].map(p => dpl.reduce((bj, d, j) => d[p] <= dpl[bj][p] ? j : bj, 0));
-let s = init0(), lost = 0, bad = 0, badpx = 0, badpal = 0, nTick = 0, nJ = 0;
+let s = init0(); s.buf.set(fs.readFileSync(P + '.bufd19f').subarray(0, 57600));   // the buffer as the run's fx0 left it
+let lost = 0, bad = 0, badpx = 0, badpal = 0, nTick = 0, nJ = 0;
 for (let f = 0; f < M.length; f++) {
   const t = M[f].top, { cs, dpl, J } = cands(s, f); let pick = dflt(dpl);
   if (J > 0) {

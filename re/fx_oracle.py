@@ -11,6 +11,7 @@ import emu
 from emu import *
 out = sys.argv[1]; FXS = [int(x) for x in sys.argv[2].split(',')]
 IPS = float(sys.argv[3]) if len(sys.argv) > 3 else 12e6; CH = int(sys.argv[4]) if len(sys.argv) > 4 else 2000
+NTH = int(os.environ.get('NTH', '1'))   # fx0/fx1: capture the picture of every NTH-th pass only (these passes redraw the whole page; the others keep counters and palette, idx = None): several times faster
 EVERYIDX = int(os.environ.get('EVERYIDX', '1000000'))
 os.makedirs(out, exist_ok=True)
 J = json.load(open(HERE + '/s3mtime.model.json')); rows = J['rows']; TS = [r[3] for r in rows]
@@ -72,7 +73,8 @@ def mk_hooks(fx, h):
     def hook_frame(uc, a, sz, _):
         if cur[0] != fx or fx not in frames or fx not in top: return
         fr = dict(site='f%d' % fx, vt=emu.vnow(), mt=emu.vnow() - t0[0], irqs=irqs[0], order=emu.mu.mem_read(B + 0x3575, 1)[0], row=emu.mu.mem_read(B + 0x3572, 1)[0], gen=gen[0], par=parv.get(fx), upprev=upv.get(fx), tick=top[fx], off=d4(h['extra'][0]), extra=[d4(x) for x in h['extra']],
-                  pal=np.array(emu.pal, dtype=np.uint8), crtc={k: v for k, v in emu.crtc.items() if v}, idx=emu.display_idx()[0].copy())
+                  pal=np.array(emu.pal, dtype=np.uint8), crtc={k: v for k, v in emu.crtc.items() if v}, idx=None if emu.vskip[0] else emu.display_idx()[0].copy())
+        if fx in (0, 1): emu.vskip[0] = int((len(frames[fx]) + 1) % NTH != 0)
         if fx in dumped: fr['dump'] = dumped.pop(fx); fr['dump']['vram0'] = v0[0]
         if fx in midv: fr['mid'] = midv[fx]
         frames[fx].append(fr)
@@ -150,7 +152,7 @@ if 1 in FXS:
 # artifact in 21 Nov 2026 with dosbox-x). Workaround: at the start of each blit loop (0x258b2 plain copy, 0x2592f overlay) write the stores the loop is about to make straight into the planar
 # model (same values, same order-independent addresses); the native stores then only repeat them. No change of the instruction stream/timing. NOFIX1PY=1 disables it.
 def mirror_blit(uc, a, sz, _):
-    if cur[0] != 1: return
+    if cur[0] != 1 or emu.vskip[0]: return
     ov = (a - B) == 0x2592f; esi = ireg('ESI'); edi = ireg('EDI'); rows = 16 if ov else 104; n = rows * 20; ebp = ireg('EBP')
     rd = lambda x, m: np.frombuffer(bytes(uc.mem_read(B + x, m)), np.uint8).astype(np.uint32)
     s = rd(esi, 8 * n + 0x9610); i8 = 8 * np.arange(n)
@@ -178,7 +180,7 @@ def audit(prev):
         regs={repr(k): v for k, v in emu.regaudit.get(prev, {}).items()})
     json.dump(auditout, open(out + '/audit.json', 'w'), indent=0)
 def fx_enter(uc, a, sz, _):
-    prev = cur[0]; cur[0] = FX[a - B]
+    prev = cur[0]; cur[0] = FX[a - B]; emu.vskip[0] = 0
     if cur[0] == 0 and t0[0] is None: t0[0] = emu.vnow(); mu.mem_write(B + 0x5fe7, struct.pack('<I', 0))
     entry[cur[0]] = emu.vnow() - (t0[0] if t0[0] is not None else 0)
     if os.environ.get('SKIP12') and isinstance(cur[0], int) and cur[0] < 12:   # fast path to fx12: at the entry of effect k jump the virtual clock to 0.05 s before the entry time of effect k+1 (times of the full run, see the logs)
@@ -196,23 +198,33 @@ def inject(vec):
     esp = ireg('ESP'); fl = ireg('EFLAGS')
     for v in (fl, 8, ireg('EIP')): esp -= 4; emu.mu.mem_write(B + esp, struct.pack('<I', v))
     w('ESP', esp); emu.mu.reg_write(UC_X86_REG_EIP, off); w('EFLAGS', fl & ~0x200); return True
-ninstr = 0
+ninstr = 0; tskew = 0.0; IPSFX = {int(x.split(':')[0]): float(x.split(':')[1]) for x in os.environ.get('IPSFX', '').split(',') if x}   # IPSFX=effect:ips,...: another virtual CPU speed during that effect
+ticklog = []; TICKLOG = os.environ.get('TICKLOG')   # TICKLOG=file.json: (time, phase in the refresh, EIP, number) of every injected timer interrupt
 def setpos():
     mt = emu.vnow() - t0[0]; k = max(0, bisect.bisect_right(TS, mt) - 1); o, p, r, _ = rows[k]
     emu.mu.mem_write(B + 0x3572, bytes([r])); emu.mu.mem_write(B + 0x3573, struct.pack('<H', r)); emu.mu.mem_write(B + 0x3575, bytes([o, o])); emu.mu.mem_write(B + 0x3578, bytes([p]))
 # the 3DA polls warp the clock by 60 us each (up to 30 ms inside one chunk): refresh the S3M variables from the exact clock at every READ of them, not only per chunk
 emu.mu.hook_add(UC_HOOK_MEM_READ, lambda uc, a, s, sz, v, _: setpos() if t0[0] is not None else None, begin=B + 0x3572, end=B + 0x3578)
+import signal; signal.signal(signal.SIGTERM, lambda *_: emu.exited.__setitem__(0, 1))   # `timeout` ends the run cleanly: what was captured is saved
+TSTOP = float(os.environ.get('TSTOP', '1e9'))   # stop at this music time (saves what was captured)
 while not emu.exited[0]:
-    vt[0] = ninstr / IPS; T = emu.vnow(); clk[0] = int(T * 1e6)
+    if t0[0] is not None and emu.vnow() - t0[0] > TSTOP: break
+    vt[0] = ninstr / IPS + tskew; T = emu.vnow(); clk[0] = int(T * 1e6)
     if t0[0] is not None: setpos()
     st = emu.pitst
     if st['next'] is not None and T >= st['next'] and ireg('EFLAGS') & 0x200 and st['mode'] in (0, 2, 3, 1):
+        polleip[0] = 0
+        if TICKLOG: ticklog.append((T, T % (emu.hzper[0] or 1), ireg('EIP'), irqs[0]))
         if inject(8): irqs[0] += 1; st['next'] = None if st['mode'] in (0, 1) else T + st['count'] / emu.PITHZ
     try: emu.mu.emu_start(ireg('EIP'), 0, count=CH)
     except UcError as e: P('ERR', e, hex(ireg('EIP'))); break
-    ninstr += CH
+    n0 = ninstr
+    if emu.irqstop[0]: emu.irqstop[0] = 0; ninstr += CH // 10   # FINE=1: stopped at a retrace poll by a due interrupt
+    else: ninstr += CH
+    if cur[0] in IPSFX: tskew += (ninstr - n0) * (1 / IPSFX[cur[0]] - 1 / IPS)
     if os.environ.get('DBG12') and cur[0] == 12 and (ninstr // CH) % 20000 == 0: P('DBG eip=%x vt=%.3f' % (ireg('EIP') - B, emu.vnow()))
 for f in FXS: 
     if frames[f] and not os.path.exists('%s/fx%d.npy' % (out, f)): save(f)
 json.dump(entry, open(out + '/entry.json', 'w'))
 P('refresh states seen by the 3DA polls (effect, vtotal lines, Hz, seq1, misc out): ' + repr([k for k in emu.hzlog]))
+if TICKLOG: json.dump(ticklog, open(TICKLOG, 'w'))

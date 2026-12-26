@@ -8,27 +8,25 @@
 // ISR tick (0xdba4): [753f]++, [753b] += [753f] >> 5.  Blit 0xd710: source pixel doubled in x, 3 VGA rows per source row from row 20: R, G+0x40, B+0x80 (DWORD adds: carries cross bytes),
 //   palette (0xdd9d) = 3 ramps of 64 entries (R 0..63, G 64..127, B 128..191) of slope 0x400 (fixed: the steps 752f.. are 0x400 from the first pass).
 import { pos } from './timeline.js';
-import { VSYNC, to8, load } from './common.js';
+import { VSYNC, to8, load, passes } from './common.js';
 import { entryTime } from './entries.js';
-import { SCHED } from './sched.js';
-export const E = { v: null };
 let M, TAB, TEXRAW, PAL0, TEX = [], LUT = new Uint8Array(65536);
 export async function init(a) {
-  E.v ??= entryTime(0);
   const d = await load(a, 'assets/fx00.bin'); M = d.subarray(0, 0x500); TAB = d.subarray(0x500, 0x500 + 0xc00); TEXRAW = d.subarray(0x500 + 0xc00, 0x500 + 0xc00 + 3 * 65536); PAL0 = d.subarray(0x500 + 0xc00 + 3 * 65536, 0x500 + 0xc00 + 3 * 65536 + 768);
   for (let k = 0; k < 3; k++) { const p = new Uint8Array(3 * 65536); for (let i = 0; i < 65536; i++) for (let c = 0; c < 3; c++) p[c * 65536 + i] = TAB[(k === 2 ? 3 : k) * 768 + TEXRAW[k * 65536 + i] * 3 + c]; TEX[k] = p; }
+  buildLUT();
 }
-export const init0 = () => ({ buf: new Uint8Array(3 * 19200), lastV: 0x12345678, first: true, tex: 0, order: 0, c: 0, f: 0 });
-const dword = (o) => (M[o] | M[o + 1] << 8 | M[o + 2] << 16 | M[o + 3] << 24) >>> 0;
-function buildLUT(s) {   // M patched with the state the previous pass left (first pass: as dumped at the first loop top)
-  const m = M.slice(); if (!s.first) { new DataView(m.buffer).setUint32(0xd66d - 0xd3ed, s.lastV >>> 0, true); m[0xd5f1 - 0xd3ed] = 0; m[0xd5f2 - 0xd3ed] = 0; }
-  const dv = new DataView(m.buffer);
+export const init0 = () => ({ buf: new Uint8Array(3 * 19200), tex: 0, order: 0, c: 0, f: 0 });
+// Blend table, rebuilt by every pass in the original (0xd5f3). The passes only change the table entries at d66d and d5f1/d5f2 (program bytes behind the two 64-entry tables); texels (<= 61) and buffer values (<= 63)
+// never reach those entries, so one table built at load serves every pass.
+function buildLUT() {
+  const dv = new DataView(M.buffer, M.byteOffset);
   for (let i = 0; i < 256; i++) { const a = dv.getUint32(4 * i, true); for (let j = 0; j < 256; j++) LUT[i << 8 | j] = (((a + dv.getUint32(0x100 + 4 * j, true)) << 2) >>> 8) & 255; }
 }
 // one loop pass (top state: order at the top, c = [753b] at the top; the order handler runs first)
 export function pass(s, order, c) {
   if (order !== s.order) { if (order === 2) { s.tex = 1; c = 0; } else if (order === 3) { s.tex = 2; c = 0; } s.order = order; }
-  s.c = c; buildLUT(s);
+  s.c = c;
   const tex = TEX[s.tex], du = (3 * c) >> 2, U0 = (0x8000 - 80 * du) | 0, V0 = (0x8000 - 60 * c) | 0, buf = s.buf;
   for (let y = 0; y < 120; y++) {
     const v = (V0 + y * c) | 0, vo = (v >>> 16) === 0 ? (v >> 8 & 255) << 8 : -1;
@@ -37,7 +35,6 @@ export function pass(s, order, c) {
       for (let p = 0; p < 3; p++) buf[p * 19200 + i] = LUT[((ok ? tex[p * 65536 + o] : 0) << 8) | buf[p * 19200 + i]];
     }
   }
-  s.lastV = (V0 + 119 * c) | 0; s.first = false;
 }
 export function display(s, out, ov) {   // out: Uint8Array(320 x 400); ov (fx1): 3 x 0xa00 overlay planes OR-ed into the last 16 source rows (before the +0x40/+0x80 adds)
   out.fill(0, 0, 320 * 400); const b = s.buf;
@@ -52,19 +49,21 @@ export function display(s, out, ov) {   // out: Uint8Array(320 x 400); ov (fx1):
   }
 }
 export function palette(out) { out.set(PAL0); for (let i = 0; i < 64; i++) { out[3 * i] = i; out[3 * (64 + i) + 1] = i; out[3 * (128 + i) + 2] = i; } }   // PAL0 = static bytes of the buffer at d1ad (6-bit)
-// Player schedule: the HARNESS' per-pass schedule (sched.js, fitted: the pass costs 3..6 ticks depending on the zoom state and the CPU, not derived). Pass k: ORD[k] = order at its top,
-// F[k] = [753f] when the LUT is built (ISR ticks since the order reset); [753b] follows from the ISR code alone: c = sum over the ticks of (f >> 5). Its picture is shown from PT[k] (frame record).
-const CK = 32; let chk = [];
-const cOf = f => { let c = 0; for (let i = 1; i <= f; i++) c += i >> 5; return c; };
-function replay(k) {   // state after pass k (k >= 0)
-  const c0 = chk[Math.min(Math.floor(k / CK), chk.length - 1)];
-  let s, n; if (c0) { s = { ...c0.s, buf: c0.s.buf.slice() }; n = c0.n; } else { s = init0(); n = -1; }
-  while (n < k) { n++; pass(s, SCHED.fx0.ORD[n], cOf(SCHED.fx0.F[n])); if (n % CK === CK - 1) chk[(n + 1) / CK] = { s: { ...s, buf: s.buf.slice() }, n }; }
-  return s;
+// Player: one pass per refresh, the original on a CPU that finishes a pass within one refresh (every pass ends with a retrace wait, 0xdd62; the ISR ticks once per retrace). Pass k starts at START + k / VSYNC and is shown one
+// refresh later (START measured with re/fx_oracle.py FINE=1 at 200 MIPS). [753f] = f counts the ticks since the start or the order 2 / 3 reset, [753b] = c += f >> 5 per tick.
+export const START = entryTime(0);   // first pass, s of music
+const tick = s => { s.f++; s.c += s.f >> 5; };
+export const first = init0;
+export function step(s, k, start = START, posAt = pos) {   // pass k of the player, from the state after pass k - 1 (start, posAt: the emulator run's clock, tools/nativecheck.mjs)
+  if (k) tick(s);
+  const order = Math.min(posAt(start + k / VSYNC).order, 3);
+  if (order !== s.order && order >= 2) s.f = s.c = 0;
+  pass(s, order, s.c);
 }
+const stateAt = passes(first, s => ({ ...s, buf: s.buf.slice() }), (s, k) => step(s, k));
 export function render(t, ctx) {
-  ctx.h = 400; ctx.w = 320; const PT = SCHED.fx0.PT; let k = -1; while (k + 1 < PT.length && PT[k + 1] <= t) k++; ctx.pal.fill(0);
+  ctx.h = 400; ctx.w = 320; ctx.pal.fill(0); const k = Math.floor((t - START) * VSYNC) - 1;
   if (k < 0) { ctx.idx.fill(0, 0, 320 * 400); return true; }
   const p6 = new Uint8Array(768); palette(p6); for (let i = 0; i < 768; i++) ctx.pal[i] = to8(p6[i]);
-  display(replay(Math.min(k, 261)), ctx.idx); return true;
+  display(stateAt(k), ctx.idx); return true;
 }

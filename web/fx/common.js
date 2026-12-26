@@ -7,3 +7,14 @@ export const VSYNC480 = 70.086 * 449 / 527;      // 59.714 Hz; matches the dosbo
 export const vsync = fx => [2, 3, 8, 10].includes(fx) ? VSYNC480 : VSYNC;
 export const to8 = v => Math.floor(v * 255 / 63);
 export async function load(a, url) { return new Uint8Array(a ?? await (await fetch(url)).arrayBuffer()); }
+
+// State of an effect whose pictures feed back on themselves: stateAt(k) = state after pass k. Playing continues from the last pass; a jump restarts from the nearest checkpoint (one every EVERY passes) and replays.
+export function passes(first, copy, step, EVERY = 64) {
+  let live = null, n = -1; const saved = [];   // live = state after pass n; saved[i] = copy of the state after pass i * EVERY
+  return k => {
+    const i = Math.min(Math.floor(k / EVERY), saved.length - 1);
+    if (!live || k < n || i * EVERY > n) { if (i >= 0) { live = copy(saved[i]); n = i * EVERY; } else { live = first(); n = -1; } }
+    while (n < k) { step(live, ++n); if (n === saved.length * EVERY) saved.push(copy(live)); }
+    return live;
+  };
+}
