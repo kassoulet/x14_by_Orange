@@ -203,3 +203,8 @@ Player notes: the final picture (fx12) stays on screen until the end of the musi
 - Look (old against new at 4, 7, 11, 19 and 24, 34, 45, 52 s, by eye): same pictures, further along (the lost ticks), fx0's light trails and fx1's blur much shorter.
 - Without the new switches the reference tool still gives the old result: fx0 at 12 MIPS, 262 of 262 passes equal to `re/oracle0c` (picture, palette, counters, times).
 - Muted headless Firefox (60 refreshes/s, load about 2): different pictures/s fx0 54.2 at 4 s and 53.4 at 11 s (some passes give the same picture), fx1 60.2 at 24 s and 60.1 at 45 s; no console errors. Not checked: a 70 Hz screen, Chrome, the sound by ear.
+
+### fx0's long light rays kept (2026-12-26, user's decision)
+- One pass per refresh shortens the rays to about half. Kept long with RAYS = 7 feedback buffers, passes in turn, picture = rounded mean (`web/fx/fx00.js`). First try, showing the buffers in turn (5): 8.3 % of the lit pixels jumped by a level or more and came back in the next refresh (one buffer: 1.2 %), because the 6-bit roundings of the buffers differ. The mean brings it below the one-buffer value (at most 1 level).
+- 5, 6, 7 buffers compared by lit area (`tools/raysize.mjs`): 7 is the closest to the old player. fx1 starts from the mean of the buffers (`tools/export_fx1buf.mjs`), so its first pictures differ slightly from the original's; its own passes are unchanged.
+- One buffer (`first(1)`) is the original: nativecheck fx0 486 of 486 pictures, fx1 549 of 549.

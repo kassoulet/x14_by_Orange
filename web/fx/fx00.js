@@ -53,17 +53,25 @@ export function palette(out) { out.set(PAL0); for (let i = 0; i < 64; i++) { out
 // refresh later (START measured with re/fx_oracle.py FINE=1 at 200 MIPS). [753f] = f counts the ticks since the start or the order 2 / 3 reset, [753b] = c += f >> 5 per tick.
 export const START = entryTime(0);   // first pass, s of music
 const tick = s => { s.f++; s.c += s.f >> 5; };
-export const first = init0;
+// Length of the light rays, our choice: the feedback keeps 7/8 of the old picture per pass, so at one pass per refresh the rays shrink to about half of what a slower PC showed. The player therefore keeps RAYS
+// feedback buffers and gives them a pass in turn, one per refresh: each buffer is the original's arithmetic on a PC that needs RAYS refreshes per pass. The picture is the rounded mean of the buffers (showing them in
+// turn shimmers: their roundings differ). The original has one buffer: first(1) and display(s, ..), tools/nativecheck.mjs.
+export const RAYS = 7;   // of 5, 6 and 7 the closest to the lit area of the former player (tools/raysize.mjs)
+export const first = (rays = 1) => { const s = init0(); s.bufs = Array.from({ length: rays }, () => new Uint8Array(3 * 19200)); s.buf = s.bufs[0]; return s; };
+const copy = s => { const bufs = s.bufs.map(b => b.slice()); return { ...s, bufs, buf: bufs[s.bufs.indexOf(s.buf)] }; };
 export function step(s, k, start = START, posAt = pos) {   // pass k of the player, from the state after pass k - 1 (start, posAt: the emulator run's clock, tools/nativecheck.mjs)
   if (k) tick(s);
   const order = Math.min(posAt(start + k / VSYNC).order, 3);
   if (order !== s.order && order >= 2) s.f = s.c = 0;
+  s.buf = s.bufs[k % s.bufs.length];
   pass(s, order, s.c);
 }
-const stateAt = passes(first, s => ({ ...s, buf: s.buf.slice() }), (s, k) => step(s, k));
+const mean = new Uint8Array(3 * 19200);
+export function blend(bufs) { const n = bufs.length; for (let i = 0; i < mean.length; i++) { let sum = n >> 1; for (let b = 0; b < n; b++) sum += bufs[b][i]; mean[i] = sum / n; } return mean; }
+const stateAt = passes(() => first(RAYS), copy, (s, k) => step(s, k));
 export function render(t, ctx) {
   ctx.h = 400; ctx.w = 320; ctx.pal.fill(0); const k = Math.floor((t - START) * VSYNC) - 1;
   if (k < 0) { ctx.idx.fill(0, 0, 320 * 400); return true; }
   const p6 = new Uint8Array(768); palette(p6); for (let i = 0; i < 768; i++) ctx.pal[i] = to8(p6[i]);
-  display(stateAt(k), ctx.idx); return true;
+  display({ buf: blend(stateAt(k).bufs) }, ctx.idx); return true;
 }
