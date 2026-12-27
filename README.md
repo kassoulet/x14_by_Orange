@@ -1,5 +1,16 @@
 # x14 - "X14" (Orange, 1995, winner of Juhla 2)
 
+<!-- screenshots -->
+<p align="center">
+<a href="https://kassoulet.github.io/x14_by_Orange/"><img src="figures/screenshots/1.webp" width="24%" alt="Screenshot 1"></a>
+<a href="https://kassoulet.github.io/x14_by_Orange/"><img src="figures/screenshots/2.webp" width="24%" alt="Screenshot 2"></a>
+<a href="https://kassoulet.github.io/x14_by_Orange/"><img src="figures/screenshots/3.webp" width="24%" alt="Screenshot 3"></a>
+<a href="https://kassoulet.github.io/x14_by_Orange/"><img src="figures/screenshots/4.webp" width="24%" alt="Screenshot 4"></a>
+</p>
+
+Pictures of the web port. [Play it in the browser](https://kassoulet.github.io/x14_by_Orange/).
+<!-- /screenshots -->
+
 Code Hoplite, music Dune (`X14.S3M`), graphics Der Piipo. Original files untouched.
 
 **Status: all 13 effects are ported to JS and run in the browser.** all but fx4 are checked exact against the Unicorn run of the original in the table's sense (fx4: 357 of 547 records, see below). The detailed evidence is in `re/NOTES.md`.
