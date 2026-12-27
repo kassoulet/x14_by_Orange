@@ -21,6 +21,8 @@ node tools/fxcheck.mjs FX PREFIX         # diff against the oracle
 node tools/nativecheck.mjs FX PREFIX     # fx0/fx1 as the player computes them vs the original at one pass per refresh
 node tools/schedcheck.mjs FX PREFIX      # fx0/fx1 replayed with the schedule of the old 12 MIPS run
 node tools/seektest.mjs                  # seek = play, ms per picture
+node tools/pacetest.mjs                  # a picture is the same whenever it is drawn; pictures shown twice or skipped at 60 Hz
+node tools/musictest.mjs                 # headless Firefox: music against picture
 ```
 
 ## Effects and what is checked
@@ -56,7 +58,22 @@ libopenmpt goes to the next row when it is sent to a time, so after a jump the m
 
 Measured with `node tools/musictest.mjs` (headless, muted): the samples the player really puts out are recorded in the page, found again in an uninterrupted rendering of the module, and compared with the picture's time at every refresh; one run each. It fails on the old player (`WEB=DIR` serves another copy). The pictures at the 9 jump times are the same as before (`--pictures`). Not checked: the delay of the sound card and the screen, 44.1 kHz, Chrome, the sound by ear.
 
-New pictures per second in Firefox at 60 refreshes per second: 50.6 before, 50.6 now.
+(On the version with the picture times below: start +0.7 ms, 9 jumps +0.4 to +2.5, after a pause +1.6, after 20 s +2.4, all checks passed.)
+
+`tools/musictest.mjs` also prints new pictures per second (50.6 before, 51.1 now, from 130 s on). That figure is too low: reading the canvas back at every refresh costs time, and an ideal player shows 57 there because the effects repeat some pictures themselves.
+
+## Even pictures
+
+Effects 2, 3, 8 and 10 run at 59.7 pictures a second. On a 60 Hz screen a player has to show one picture twice about every 3.5 s; small clock errors around that moment showed several twice and skipped as many. While playing, the next picture may now be drawn up to 0.3 pictures early (`pictureTimes` in `web/timetable.js`). Measured in muted headless Firefox with a cheap fingerprint of every picture drawn (2026-12-27, one run each; before: 3 s per effect at load 4-5, now: 10 s, effect 3 2.8 s, at load 2.4-2.9):
+
+| effect | needless repeats before | now |
+|---|---|---|
+| 2 | 1 in 3 s | 1 in 10 s |
+| 3 | 2 in 2.8 s | 0 in 2.8 s |
+| 8 | 4 in 3 s | 0 in 10 s |
+| 10 | 0 in 3 s | 0 in 10 s |
+
+The other effects showed the picture due at every refresh, before the change too. `node tools/pacetest.mjs` repeats the comparison in node with random clock errors, and checks that a picture is the same whenever it is drawn within its time. That test found an error, now corrected: effects 5 and 10 drew every 64th picture black when it was drawn a second time (on screens faster than the effect, or after a jump back to it). Not checked in a browser: screens other than 60 Hz.
 
 ## Approximated or unresolved
 

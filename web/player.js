@@ -2,7 +2,7 @@
 // FX module API (web/fx/fxNN.js, NN=00..12):  export async function init(assets)  /  export function render(t, ctx)
 //   ctx = {fb: Uint8Array(128000) palette indices (first ctx.w*ctx.h used, ctx.w = 320 unless the effect sets 640; ctx.h = 200 unless the effect sets 400), pal: Uint8Array(768) RGB 8-bit (0..255; scale 6-bit VGA values *255/63 yourself),
 //          order, row (S3M position, from libopenmpt), t (music seconds, absolute)}. render fills ctx.fb and ctx.pal in place.
-import { FX, DUR, fxAt, fmt, displaySize } from './timetable.js';
+import { FX, DUR, fxAt, fmt, displaySize, pictureTimes } from './timetable.js';
 import { PlayClock } from './playclock.js';
 const $ = id => document.getElementById(id);
 const cvs = $('c'), g = cvs.getContext('2d');
@@ -94,12 +94,13 @@ addEventListener('keydown', e => {
   else if (k === 'ArrowDown') seek(FX[Math.min(FX.length - 1, fxAt(cur()) + 1)].t0 + 0.01);
   else if (k === 'f' || k === 'F') $('fs').click(); else if (k === 'm' || k === 'M') { muted = !muted; cp && cp.setVol(muted ? 0 : 1); }
 });
-function loop() {
+const pictureTime = pictureTimes();
+function loop(at) {
   const t = cur(), i = fxAt(t);
   if (!drag) sk.value = Math.round(t * 10);
   $('tm').textContent = fmt(t) + ' / ' + fmt(DUR);
   [...$('fxl').children].forEach((b, j) => b.classList.toggle('on', j === i));
-  if (playing) draw(t);
+  if (playing) draw(pictureTime(at === undefined ? t : Math.min(DUR, clock.atRefresh(at))));   // the time of the refresh, steadier than the moment this runs
   requestAnimationFrame(loop);
 }
 window.x14 = { seek, play, pause, cur };

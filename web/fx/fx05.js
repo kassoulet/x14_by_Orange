@@ -41,12 +41,12 @@ export function pass(s, vram) {   // vram: Uint8Array(320 x >=114) updated in pl
 export const palette = (fade, out) => { for (let i = 0; i < 768; i++) out[i] = (BASEPAL[i] * fade) >> 8; };
 // Ideal schedule: tick n then pass n per vsync from E; display of vsync k = VRAM after pass k (k >= 0) with the palette uploaded by pass k-1 (fade after tick k-1; black before).
 // UNRESOLVED (machine dependent): tick/pass ratio, E, VRAM contents before the first pass (zero here).
-const CK = 64; let chk = [];   // checkpoints every CK passes: {s, vram, fades}
+const CK = 64; let chk = [];   // checkpoints every CK passes: {n, s, vram, fprev}
 function stateAt(k) {   // returns the VRAM after pass k (k >= 0) and the fade after tick k-1 (0 for k = 0)
   if (!chk.length) chk[0] = { n: -1, s: init0(), vram: new Uint8Array(320 * 133) };
   const c = chk[Math.min(Math.floor((k + 1) / CK), chk.length - 1)];
-  const s = { ...c.s }, vram = c.vram.slice(); let n = c.n, fprev = 0;
-  while (n < k) { n++; fprev = s.fade; tick(s, pos(E.v + n / VSYNC).order); pass(s, vram); if (n % CK === CK - 1) chk[(n + 1) / CK] = { n, s: { ...s }, vram: vram.slice() }; }
+  const s = { ...c.s }, vram = c.vram.slice(); let n = c.n, fprev = c.fprev ?? 0;
+  while (n < k) { n++; fprev = s.fade; tick(s, pos(E.v + n / VSYNC).order); pass(s, vram); if (n % CK === CK - 1) chk[(n + 1) / CK] = { n, s: { ...s }, vram: vram.slice(), fprev }; }
   return { vram, fprev };
 }
 export function render(t, ctx) {

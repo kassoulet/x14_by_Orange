@@ -67,10 +67,10 @@ const tk = (s, j) => { const p = pos(E.v + (j - 1) / VSYNC); tick(s, p.order, p.
 function stateAt(k) {
   if (!chk.length) { const s = init0(); tk(s, 1); chk[0] = { n: -1, s, st: newState() }; }   // ticks done = n + 2
   const c = chk[Math.min(Math.floor((k + 1) / CK), chk.length - 1)], s = { ...c.s }, st = { tex: c.st.tex.slice(), buf: c.st.buf.slice(), scr: c.st.scr.slice() };
-  let n = c.n, fade = 0;
+  let n = c.n, fade = c.fade ?? 0;
   while (n < k) {
     n++; pass(st, n ? angles(s) : [0, 0, 0, 0]); tk(s, n + 2); fade = s.fade;   // s now = phases after n+2 ticks = the next pass's top; the upload fade is the same value
-    if (n % CK === CK - 1) chk[(n + 1) / CK] = { n, s: { ...s }, st: { tex: st.tex.slice(), buf: st.buf.slice(), scr: st.scr.slice() } };
+    if (n % CK === CK - 1) chk[(n + 1) / CK] = { n, fade, s: { ...s }, st: { tex: st.tex.slice(), buf: st.buf.slice(), scr: st.scr.slice() } };
   }
   return { st, fade };
 }
