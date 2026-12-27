@@ -43,6 +43,21 @@ Everything the effects do with time is a pure function of `t`. "Exact" means 0 d
 | 11 | twisted column | pixels exact in all 1023 passes; palette exact in all passes |
 | 12 | static picture | 153600 of 153600 pixels and 48 of 48 palette bytes exact |
 
+## Music and picture
+
+libopenmpt goes to the next row when it is sent to a time, so after a jump the music was ahead of the picture by up to a row, and the player only corrected more than 250 ms. Now the picture's time comes from the audio clock without its steps (`web/playclock.js`), and the module starts at the picture's time to the sample (`setPosAt`, added to `web/vendor/chiptune3.worklet.js`).
+
+| music minus picture, ms (Firefox, 48 kHz, 2026-12-27) | before | now |
+|---|---|---|
+| played from the start | +111.5 | -0.2 |
+| after 9 jumps | -1.1 to +197.2 | -0.6 to +2.3 |
+| after a pause | +10.7 | +4.2 |
+| after 20 s of playing | +20.6 | +2.4 |
+
+Measured with `node tools/musictest.mjs` (headless, muted): the samples the player really puts out are recorded in the page, found again in an uninterrupted rendering of the module, and compared with the picture's time at every refresh; one run each. It fails on the old player (`WEB=DIR` serves another copy). The pictures at the 9 jump times are the same as before (`--pictures`). Not checked: the delay of the sound card and the screen, 44.1 kHz, Chrome, the sound by ear.
+
+New pictures per second in Firefox at 60 refreshes per second: 50.6 before, 50.6 now.
+
 ## Approximated or unresolved
 
 - **Entry times** of all effects (`entries.js`) and the vsync phase are harness measurements, not derived. On real hardware they depend on CPU and disk.

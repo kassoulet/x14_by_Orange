@@ -208,3 +208,8 @@ Player notes: the final picture (fx12) stays on screen until the end of the musi
 - One pass per refresh shortens the rays to about half. Kept long with RAYS = 7 feedback buffers, passes in turn, picture = rounded mean (`web/fx/fx00.js`). First try, showing the buffers in turn (5): 8.3 % of the lit pixels jumped by a level or more and came back in the next refresh (one buffer: 1.2 %), because the 6-bit roundings of the buffers differ. The mean brings it below the one-buffer value (at most 1 level).
 - 5, 6, 7 buffers compared by lit area (`tools/raysize.mjs`): 7 is the closest to the old player. fx1 starts from the mean of the buffers (`tools/export_fx1buf.mjs`), so its first pictures differ slightly from the original's; its own passes are unchanged.
 - One buffer (`first(1)`) is the original: nativecheck fx0 486 of 486 pictures, fx1 549 of 549.
+
+## Music where the picture is (2026-12-27)
+- Before: module sent with set_position_seconds (lands on the next row), the player only corrected more than 250 ms. Old/new, music minus picture in ms: start +111.5 / -0.2, 9 jumps -1.1 to +197.2 / -0.6 to +2.3, after a pause +10.7 / +4.2, after 20 s +20.6 / +2.4 (`node tools/musictest.mjs`).
+- Now `web/playclock.js`: the audio clock smoothed (Firefox moves it in 10.7/21.3 ms steps; the first readings are averaged, a new context's clock is waited for), module placed by `setPosAt {pos, at}`, placed again if it is ever more than 30 ms off.
+- In an uninterrupted render the module's rows stay within one 2.7 ms block of libopenmpt's row table, so there is no drift to correct.
