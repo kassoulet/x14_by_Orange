@@ -73,6 +73,8 @@ Measured with `node tools/musictest.mjs` (headless, muted): the samples the play
 
 `tools/musictest.mjs` also prints new pictures per second (50.6 before, 51.1 now, from 130 s on). That figure is too low: reading the canvas back at every refresh costs time, and an ideal player shows 57 there because the effects repeat some pictures themselves.
 
+The AudioContext is made with 48 kHz since 2026-12-27. The timetable holds libopenmpt's times at that rate; a tick is a whole number of samples, so on a computer whose sound runs at 44.1 kHz the module would play at another speed and be 0.08 s off by its end (rendered at both rates, not heard in a browser). At 48 kHz nothing changes; `tools/musictest.mjs --short` passes.
+
 ## Even pictures
 
 Effects 2, 3, 8 and 10 run at 59.7 pictures a second. On a 60 Hz screen a player has to show one picture twice about every 3.5 s; small clock errors around that moment showed several twice and skipped as many. While playing, the next picture may now be drawn up to 0.3 pictures early (`pictureTimes` in `web/timetable.js`). Measured in muted headless Firefox with a cheap fingerprint of every picture drawn (2026-12-27, one run each; before: 3 s per effect at load 4-5, now: 10 s, effect 3 2.8 s, at load 2.4-2.9):

@@ -219,3 +219,6 @@ Player notes: the final picture (fx12) stays on screen until the end of the musi
 - Found by the new `tools/pacetest.mjs`: effects 5 and 10 drew every 64th picture (the checkpoints) with a black palette when that picture was drawn a second time, or jumped to after having been played, because the checkpoint did not hold the fade (`fprev` / `fade` started at 0). On a 60 Hz screen this needs a repeated picture (effect 10); on a faster one it is a black flash about once a second in both. The fade is now stored with the checkpoint; first drawings are unchanged.
 - The 50.5 new pictures/s of `musictest.mjs` (from 130 s on) are not what the player shows: an ideal player gets 57.0 there (effects 7 and 8 computed in node), and a run that only fingerprints the pictures as they are drawn finds effects 7 and 8 at 58-60. The canvas read-back at every refresh is the likely rest (not separated). Repeated by the demo itself: effect 3 about 15 new pictures/s, 6 and 12 stood still in the stretch measured, 9 57.
 - Checks: `pacetest.mjs` passed, `seektest.mjs` 0 of 120 jumps differ, `musictest.mjs` all passed.
+
+## Timetable against libopenmpt (2026-12-27)
+- The shipped table is libopenmpt's at 48 kHz: every row within 0.7 ms of a rendering. At 44.1 kHz the end is 0.08 s off, so the player now asks for a 48 kHz AudioContext.

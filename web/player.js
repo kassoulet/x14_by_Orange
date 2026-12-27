@@ -56,7 +56,8 @@ function draw(t) {
 }
 async function initAudio() {
   const { ChiptuneJsPlayer } = await import('./vendor/chiptune3.js');
-  ac = new AudioContext(); cp = new ChiptuneJsPlayer({ context: ac, repeatCount: 0, interpolationFilter: 8 });
+  // at another rate libopenmpt's ticks, whole samples, have another length and the row table no longer fits: 0.08 s at the end at 44.1 kHz
+  ac = new AudioContext({ sampleRate: 48000 }); cp = new ChiptuneJsPlayer({ context: ac, repeatCount: 0, interpolationFilter: 8 });
   cp.gain.connect(ac.destination);
   await new Promise(r => cp.onInitialized(r));
   const buf = await (await fetch('x14.s3m')).arrayBuffer();
