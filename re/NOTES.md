@@ -222,3 +222,9 @@ Player notes: the final picture (fx12) stays on screen until the end of the musi
 
 ## Timetable against libopenmpt (2026-12-27)
 - The shipped table is libopenmpt's at 48 kHz: every row within 0.7 ms of a rendering. At 44.1 kHz the end is 0.08 s off, so the player now asks for a 48 kHz AudioContext.
+
+## Write-ups (2026-12-28)
+- `WRITEUP-effects.md`, `WRITEUP-asm.md`. The listings are taken from `x14.mem.gz` at linear 0x10fc0 (= flat 0), `objdump -m i386` (0x74f6-0x7513 as i8086).
+- Address corrections: the fx11 section above gives linear addresses as flat (column flat 0x69ae1, blit 0x69d66, entry 0x69fb2, text 0x7a3a8, tick 0x6a21d); fx12's mode set is at flat 0x7aaef, not 0x7aba4 (also wrong in a comment of `web/fx/fx12.js`).
+- fx0's mixing table is (6 new + 58 old) / 64, not 7/8 old as a comment in `web/fx/fx00.js` says; 7/8 is fx1 (8 and 56). The port reads the original's tables, so only the comment is wrong.
+- Found on the way, read in the code only, never seen running: with the space bar held, 17 loops set colour 0 to (32,16,48) from the end of the drawing to the retrace (a spare-time meter). Not in the port.

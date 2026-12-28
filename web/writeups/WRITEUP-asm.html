@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>X14 (Orange, 1995) - asm snippets worth reading</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1d1d22;--mut:#666;--ac:#c4155a;--code:#f3f3f6;--bd:#d8d8e0}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0b10;--fg:#d8d8e0;--mut:#9a9aa8;--ac:#ff6a9a;--code:#17171f;--bd:#33333f}}
+  *{box-sizing:border-box}
+  body{margin:0 auto;max-width:62rem;padding:0 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+  #wunav{display:flex;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--bd);font-size:14px}
+  a{color:var(--ac)}
+  h1,h2,h3,h4{line-height:1.25;margin-top:1.8em}
+  img{max-width:100%;height:auto;image-rendering:auto}
+  pre{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.4}
+  code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}
+  pre code{background:none;padding:0;overflow-wrap:normal}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+  td,th{border:1px solid var(--bd);padding:4px 8px}
+  blockquote{border-left:3px solid var(--bd);margin-left:0;padding-left:14px;color:var(--mut)}
+  #TOC{font-size:14px}#TOC ul{padding-left:1.2em}
+  #TOC>ul{padding-left:0;list-style:none}
+  details#toc-box{margin:12px 0}
+  </style>
+</head>
+<body>
+<nav id="wunav"><a href="../index.html">&larr; the demo</a> <a href="WRITEUP-asm.html">asm</a> <a href="WRITEUP-effects.html">effects</a> <a href="https://github.com/kassoulet/x14_by_Orange">README on GitHub</a></nav>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#x14-orange-1995---asm-snippets-worth-reading"
+id="toc-x14-orange-1995---asm-snippets-worth-reading">X14 (Orange, 1995)
+- asm snippets worth reading</a>
+<ul>
+<li><a href="#1-a-timer-that-locks-itself-to-the-screen-0x7466-0x74b8"
+id="toc-1-a-timer-that-locks-itself-to-the-screen-0x7466-0x74b8">1. A
+timer that locks itself to the screen (0x7466, 0x74b8)</a></li>
+<li><a
+href="#2-the-same-interrupt-in-real-mode-with-its-variable-inside-an-instruction-0x73eb-0x74f4"
+id="toc-2-the-same-interrupt-in-real-mode-with-its-variable-inside-an-instruction-0x73eb-0x74f4">2.
+The same interrupt in real mode, with its variable inside an instruction
+(0x73eb, 0x74f4)</a></li>
+<li><a
+href="#3-texture-old-picture-and-mixing-table-in-three-half-patched-pointers-0xd66b-fx0"
+id="toc-3-texture-old-picture-and-mixing-table-in-three-half-patched-pointers-0xd66b-fx0">3.
+Texture, old picture and mixing table in three half-patched pointers
+(0xd66b, fx0)</a></li>
+<li><a href="#4-building-that-mixing-table-ah-is-the-division-0xd5f3"
+id="toc-4-building-that-mixing-table-ah-is-the-division-0xd5f3">4.
+Building that mixing table: <code>ah</code> is the division
+(0xd5f3)</a></li>
+<li><a
+href="#5-true-colour-on-a-256-colour-card-one-scan-line-per-primary-0xd77c"
+id="toc-5-true-colour-on-a-256-colour-card-one-scan-line-per-primary-0xd77c">5.
+True colour on a 256-colour card: one scan line per primary
+(0xd77c)</a></li>
+<li><a href="#6-a-picture-poured-into-the-instructions-0x25933-fx1"
+id="toc-6-a-picture-poured-into-the-instructions-0x25933-fx1">6. A
+picture poured into the instructions (0x25933, fx1)</a></li>
+<li><a href="#7-a-moving-warp-in-one-16-bit-add-0x257e9-fx1"
+id="toc-7-a-moving-warp-in-one-16-bit-add-0x257e9-fx1">7. A moving warp
+in one 16-bit add (0x257e9, fx1)</a></li>
+<li><a href="#8-rotozoomer-both-coordinates-in-one-register-0x2928c-fx2"
+id="toc-8-rotozoomer-both-coordinates-in-one-register-0x2928c-fx2">8.
+Rotozoomer: both coordinates in one register (0x2928c, fx2)</a></li>
+<li><a href="#9-averaging-four-pixels-with-one-add-0x5a8b3-fx10"
+id="toc-9-averaging-four-pixels-with-one-add-0x5a8b3-fx10">9. Averaging
+four pixels with one add (0x5a8b3, fx10)</a></li>
+<li><a href="#10-a-tunnel-of-straight-texture-lines-0x49243-0x494d4-fx4"
+id="toc-10-a-tunnel-of-straight-texture-lines-0x49243-0x494d4-fx4">10. A
+tunnel of straight texture lines (0x49243, 0x494d4, fx4)</a></li>
+<li><a href="#11-two-moving-pictures-in-one-byte-0x4bce6-fx5"
+id="toc-11-two-moving-pictures-in-one-byte-0x4bce6-fx5">11. Two moving
+pictures in one byte (0x4bce6, fx5)</a></li>
+<li><a
+href="#12-four-bit-fields-one-palette-that-adds-them-up-0x4d9c2-0x4d5ca-fx7"
+id="toc-12-four-bit-fields-one-palette-that-adds-them-up-0x4d9c2-0x4d5ca-fx7">12.
+Four bit fields, one palette that adds them up (0x4d9c2, 0x4d5ca,
+fx7)</a></li>
+<li><a
+href="#13-liquid-from-a-height-map-a-pointer-per-height-0x50f00-fx8"
+id="toc-13-liquid-from-a-height-map-a-pointer-per-height-0x50f00-fx8">13.
+Liquid from a height map: a pointer per height (0x50f00, fx8)</a></li>
+<li><a
+href="#14-a-twisted-column-and-the-text-through-it-0x69c54-0x69d66-fx11"
+id="toc-14-a-twisted-column-and-the-text-through-it-0x69c54-0x69d66-fx11">14.
+A twisted column and the text through it (0x69c54, 0x69d66,
+fx11)</a></li>
+<li><a href="#15-a-picture-loader-that-needs-no-format-0x7abad-fx12"
+id="toc-15-a-picture-loader-that-needs-no-format-0x7abad-fx12">15. A
+picture loader that needs no format (0x7abad, fx12)</a></li>
+<li><a href="#left-in-the-program" id="toc-left-in-the-program">Left in
+the program</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="x14-orange-1995---asm-snippets-worth-reading">X14 (Orange, 1995)
+- asm snippets worth reading</h1>
+<p><code>X14.EXE</code> is a PKLITE-packed real-mode program that
+switches itself to 32-bit protected mode (the scroller credits "pmode
+thomas pytel" and "player oskari tammelin"). After that it is plain 386
+code, written by hand as far as I can see: no x87 in the routines below,
+integer tables, byte registers used as halves of a pointer, and a lot of
+<strong>self-modifying code</strong>.</p>
+<p><strong>Addresses</strong> are <em>flat</em> addresses, the ones the
+program itself uses; linear address = flat + <code>0x10fc0</code>.
+(<code>re/NOTES.md</code> mixes both: its fx11 section and most of its
+fx8 section give linear addresses.) <strong>Listings</strong> are the
+real bytes: the memory image taken when the unpacker has finished
+(<code>re/x14.mem.gz</code>), disassembled as 32-bit code and copied by
+a script, instruction by instruction:</p>
+<pre><code>gunzip -c re/x14.mem.gz | tail -c +$((0x10fc0 + 1)) &gt; flat.bin
+objdump -D -b binary -m i386 -M intel --start-address=0xd62c --stop-address=0xd70e flat.bin</code></pre>
+<p>(<code>re/image.dis</code> is a 16-bit listing of the first 88,810
+bytes and useless for the 32-bit part.) Only the operand syntax is
+shortened (<code>DWORD PTR ds:0x753b</code> is written
+<code>[0x753b]</code>), <code>...</code> marks left out instructions,
+and the groups of four <code>nop</code> after forward conditional jumps
+are dropped without a mark. (My reading of those: the assembler reserved
+the six bytes of a long jump and used two.) The comments, and every
+"why", are my reading of the code; the effects themselves are checked
+against a run of the original, see <a href="WRITEUP-effects.html">the
+effects write-up</a>. I give no cycle counts: nothing was timed on a
+real 386 or 486.</p>
+<hr />
+<h2 id="1-a-timer-that-locks-itself-to-the-screen-0x7466-0x74b8">1. A
+timer that locks itself to the screen (0x7466, 0x74b8)</h2>
+<p>Everything in the demo moves "per timer tick", and there is exactly
+one tick per screen refresh. The PC has no usable refresh interrupt on
+most cards, so the timer (PIT channel 0, one-shot mode) is made to
+follow it. First the refresh is measured:</p>
+<pre><code>7479: xor al,al                         ; start the count at 0 (= 65536) at the beginning of a retrace
+747b: out 0x40,al
+747d: out 0x40,al
+747f: in al,dx                          ; wait until this retrace is over ...
+7480: test al,0x8
+7482: jne 0x747f
+7484: in al,dx                          ; ... and the next one begins
+7485: test al,0x8
+7487: je 0x7484
+7489: in al,0x40                        ; read the counter
+748b: mov ah,al
+748d: in al,0x40
+748f: xchg ah,al
+7491: neg ax                            ; it counts down: negate = PIT counts per refresh
+7494: sub ax,0xc0                       ; minus 192
+7498: mov [0x750d],ax</code></pre>
+<p>Then every interrupt starts the next one-shot itself, and corrects
+the length on the way:</p>
+<pre><code>74c2: mov dx,0x3da
+74c6: in al,dx                          ; bit 3 = in retrace
+74c7: and eax,0x8
+74ca: dec eax                           ; 0 -&gt; -1      8 -&gt; 7
+74cb: neg eax                           ; -&gt; +1        -&gt; -7
+74cd: add [0x750d],ax                   ; one count longer, or seven shorter
+74d4: in al,dx                          ; wait for the retrace
+74d5: test al,0x8
+74d7: je 0x74d4
+74d9: mov ax,[0x750d]                   ; and start the next one-shot from there
+74df: out 0x40,al
+74e1: mov al,ah
+74e3: out 0x40,al
+74e5: call dword [0x73df]               ; the effect&#39;s own tick routine</code></pre>
+<p>Why it is nice: the correction of this phase-locked loop is five
+instructions without a branch. The interrupt is aimed 192 counts (161
+microseconds) before the retrace. If it comes before the retrace, the
+next interval is made one count longer; if it comes too late, inside the
+retrace, seven counts shorter. So it settles just before the edge, waits
+only a short moment there, and the rest of the frame is free for
+drawing. The rate is whatever the monitor runs at: 70.086 Hz in the
+400-line modes, 59.714 Hz in the four effects that use a 527-line mode.
+Nothing in the demo assumes a number. The port uses these two rates
+(<code>web/fx/common.js</code>).</p>
+<p>There are eleven copies of this handler in the image, one per timer
+set-up, each with its own counter.</p>
+<h2
+id="2-the-same-interrupt-in-real-mode-with-its-variable-inside-an-instruction-0x73eb-0x74f4">2.
+The same interrupt in real mode, with its variable inside an instruction
+(0x73eb, 0x74f4)</h2>
+<p>DOS and BIOS calls run in real mode, and the timer can fire there
+too. Each handler has a real-mode twin (shown here as the 16-bit code it
+is):</p>
+<pre><code>74f6: mov dx,0x3da
+74f9: in al,dx
+74fa: and ax,0x8
+74fd: dec ax
+74fe: neg ax
+7500: add cs:[0x0],ax                   ; the 0 is patched at start-up, see below
+7505: in al,dx
+7506: test al,0x8
+7508: je 0x7505
+750a: jmp 0x750c
+750c: mov ax,0x4100                     ; the constant at 0x750d IS the counter
+750f: out 0x40,al
+7511: mov al,ah
+7513: out 0x40,al</code></pre>
+<p>The protected-mode handler uses <code>[0x750d]</code> as its
+variable: that is the operand of the twin's own <code>mov ax,imm</code>.
+The two versions share one word, and the real-mode one can load it
+without needing a data segment. For its <code>add</code> it needs the
+operand's offset in the segment it will be called with, which is known
+only at run time:</p>
+<pre><code>73ec: mov eax,0x74f4                    ; flat address of the twin
+73f1: add eax,[0x18]                    ; + flat base = linear address L
+73f7: shl eax,0xc                       ; high word = L &gt;&gt; 4 = segment
+73fa: shr ax,0xc                        ; low word  = L &amp; 15 = offset
+73fe: mov edx,0x19                      ; 0x750d - 0x74f4
+7403: add dx,ax
+7406: mov [0x7503],dx                   ; patch the displacement of the add
+740d: xchg gs:[0x20],eax                ; real-mode vector of int 8</code></pre>
+<p><code>shl eax,12 / shr ax,12</code> turns a linear address into a
+ready segment:offset pair in one register. The twin does not call the
+effect's tick routine, so a tick that falls into a DOS call moves
+nothing; it only keeps the timer locked.</p>
+<h2
+id="3-texture-old-picture-and-mixing-table-in-three-half-patched-pointers-0xd66b-fx0">3.
+Texture, old picture and mixing table in three half-patched pointers
+(0xd66b, fx0)</h2>
+<p>The zoom of the opening. <code>ebx</code> = u, the texture row v is
+already in <code>ch</code>; both are 8.8 fixed point in 32-bit
+registers, so the 256x256 texture covers 0 to 0xffff.</p>
+<pre><code>d66b: push ebp
+d66c: mov ebp,0x12345678                ; this constant is v, patched once per row (0xd65f)
+d671: shr ebp,0x10
+d674: cmp ebp,0x0                       ; high word not 0: above or below the texture
+d677: jne 0xd6e5
+d67d: mov ebp,ebx
+d67f: shr ebp,0x10
+d682: cmp ebp,0x0                       ; same for u: left or right of it
+d685: jne 0xd6e5
+d68b: pop ebp
+d68c: mov cl,bh                         ; ecx = texture + (v &lt;&lt; 8) + u
+d68e: mov dh,[ecx]                      ; edx = MIX + (texel &lt;&lt; 8)
+d690: mov dl,[edi]                      ; + old value of this pixel
+d692: mov al,[edx]
+d694: mov [edi],al                      ; feedback buffer, red plane
+d696: mov dh,[ecx+0x10000]
+d69c: mov dl,[edi+0x4b00]               ; green
+d6a2: mov al,[edx]
+d6a4: mov [edi+0x4b00],al
+d6aa: mov dh,[ecx+0x20000]
+d6b0: mov dl,[edi+0x9600]               ; blue
+d6b6: mov al,[edx]
+d6b8: mov [edi+0x9600],al
+d6be: add ebx,ebp                       ; u += du
+d6c0: add edi,0x1</code></pre>
+<p>Texture and table start at multiples of 64 KB, so the low two bytes
+of <code>ecx</code> and <code>edx</code> are free for an index and are
+<strong>written directly as <code>ch</code>, <code>cl</code>,
+<code>dh</code>, <code>dl</code></strong>: no shift, no add, no mask.
+One register is a pointer and a two-dimensional index at the same time.
+The three colour planes reuse the texture address with a different
+displacement.</p>
+<p>The clipping test needs one comparison per axis: as an unsigned
+number, the high word is non-zero both for coordinates past the end and
+for negative ones. (It is not perfect: the v test could be outside the
+loop.) Port: <code>pass()</code> in <code>web/fx/fx00.js</code>.</p>
+<h2 id="4-building-that-mixing-table-ah-is-the-division-0xd5f3">4.
+Building that mixing table: <code>ah</code> is the division
+(0xd5f3)</h2>
+<pre><code>d603: mov ebx,0x0
+d608: mov ecx,0x100
+d60d: mov eax,[esi+0xd3ed]              ; A[new], 256 entries
+d613: add eax,[ebx+0xd4ed]              ; B[old]
+d619: shl eax,0x2
+d61c: mov [edi],ah                      ; (A[new] + B[old]) * 4 / 256
+d61e: add ebx,0x4
+d621: inc edi
+d622: dec ecx
+d623: jne 0xd60d</code></pre>
+<p>The two source tables are ramps in fixed point (6 per step of the new
+value, 58 per step of the old one), so the table says
+<code>(6*new + 58*old) / 64</code> and the inner loop above mixes with
+weights that are not powers of two without multiplying. Effect 1 has the
+same routine at <code>0x25791</code> with ramps that give
+<code>(8*new + 56*old) / 64</code>, effect 2 at <code>0x292fb</code>
+with <code>(16*noise + 240*old) / 256</code>. The rounding always goes
+down, which is why a trail dies out completely (from 63 to 0 in 25
+pictures in effect 0, 21 in effect 1). <code>mov [edi],ah</code> is a
+shift by eight for free.</p>
+<p>The ramps of effect 0 have only 64 entries, but the loop reads 256 of
+each and so runs on into other data and into the program behind it,
+including the constant patched in snippet 3. Harmless: texels and pixels
+never exceed 63, so those parts of the table are never used.</p>
+<h2
+id="5-true-colour-on-a-256-colour-card-one-scan-line-per-primary-0xd77c">5.
+True colour on a 256-colour card: one scan line per primary
+(0xd77c)</h2>
+<pre><code>d77c: mov al,[esi+0x4]                  ; pixels 0, 2, 4, 6 of a row of the red plane
+d77f: mov ah,[esi+0x6]
+d782: rol eax,0x10
+d785: mov al,[esi]
+d787: mov ah,[esi+0x2]
+d78a: mov bl,[esi+0x4b04]               ; green
+...
+d7a5: mov dl,[esi+0x9604]               ; blue
+...
+d7c0: add ebx,0x40404040                ; colours 64-127: the green ramp
+d7c6: add edx,0x80808080                ; colours 128-191: the blue ramp
+d7cc: add esi,0x8
+d7cf: mov [edi],eax                     ; scan line 3n     red
+d7d1: mov [edi+0x50],ebx                ; scan line 3n+1   green
+d7d4: mov [edi+0xa0],edx                ; scan line 3n+2   blue
+d7da: add edi,0x4</code></pre>
+<p>Effects 0 and 1 compute in 18-bit colour (three planes of 6 bits),
+and the screen shows each source row as three thin lines: red, green,
+blue. In a 400-line mode the eye mixes them, at the price of a darker
+picture. The palette is just three ramps. The ramp is chosen with
+<strong>one add for four pixels</strong>. The routine is called twice
+with different plane masks (3, then 12, <code>0xd72d</code> and
+<code>0xd760</code>): in the unchained mode every byte lands in two
+planes, so each stored dword is eight pixels on screen and the picture
+is doubled in width by the hardware. The player's "RGB pixels" button
+(key R) shows what the three lines add up to.</p>
+<h2 id="6-a-picture-poured-into-the-instructions-0x25933-fx1">6. A
+picture poured into the instructions (0x25933, fx1)</h2>
+<p>From music order 6 on, effect 1 lays a 160x16 strip over the last 16
+rows. In that loop every register is taken, so the overlay goes into the
+code:</p>
+<pre><code>25933: mov al,[ebp+0x4]                 ; four overlay pixels, red plane
+25936: mov ah,[ebp+0x6]
+25939: rol eax,0x10
+2593c: mov al,[ebp+0x0]
+2593f: mov ah,[ebp+0x2]
+25942: mov [0x259cc],eax                ; -&gt; constant of the or at 0x259cb
+...
+259cb: or eax,0x12345678                ; patched above
+259d0: or ebx,0x12345678                ; patched at 0x25962
+259d6: or edx,0x12345678                ; patched at 0x25982
+259dc: add ebx,0x40404040
+259e2: add edx,0x80808080
+259e8: add ebp,0x8
+259eb: add esi,0x8
+259ee: mov [edi],eax</code></pre>
+<p>Three instructions are rewritten for every four source pixels. It
+also confused the emulator used as a reference: Unicorn silently dropped
+screen writes after these patches, and for a while the notes listed
+"lost" rows in this effect that a second emulator (dosbox-x) showed to
+be there. The placeholder <code>0x12345678</code> occurs 27 times in the
+image, always as an operand that is patched before use.</p>
+<h2 id="7-a-moving-warp-in-one-16-bit-add-0x257e9-fx1">7. A moving warp
+in one 16-bit add (0x257e9, fx1)</h2>
+<pre><code>257e9: mov cx,[esi]                     ; map: which texel this pixel shows, v:u in one word
+257ec: movzx eax,ch                     ; its row v
+257ef: add cx,[eax*2+0xfa24]            ; + displacement of that row (both axes)
+257f7: mov dh,[ecx]                     ; mix as in snippet 3
+257f9: mov dl,[edi]
+257fb: mov al,[edx]
+257fd: mov [edi],al</code></pre>
+<p>A stored map gives the swirl; 256 displacements, rebuilt for every
+picture from four sine waves (<code>0x25b3c</code>), make it move. Both
+coordinates sit in one word, so one add moves both, and the wrap at the
+edge of the 256x256 texture is simply the carry that falls off.
+<code>mov cx,[esi]</code> replaces the low half of the texture pointer
+and leaves the base in the high half. The displacement is picked by the
+texel's own row, not by the screen position, which is what bends the
+arms of the swirl instead of shifting the picture. Effects 7 and 9 are
+built on the same idea (<code>0x4d57c</code>, <code>0x57cc8</code>),
+there with <code>and eax,0xffff</code>.</p>
+<h2 id="8-rotozoomer-both-coordinates-in-one-register-0x2928c-fx2">8.
+Rotozoomer: both coordinates in one register (0x2928c, fx2)</h2>
+<pre><code>2928c: mov ah,dh                        ; v = high byte of the low half
+2928e: ror edx,0x10
+29291: mov al,dh                        ; u = high byte of the high half
+29293: ror edx,0x10
+29296: mov cl,[eax]                     ; noise[v:u]
+29298: mov ch,[edi]                     ; old pixel
+2929a: mov bl,[ecx]                     ; MIX[old:noise]
+2929c: add edx,esi                      ; step u and v together
+...
+292dd: mov [edi],ebx                    ; four pixels, over the ones just read
+292df: add edi,0x4
+292e2: cmp edi,0x12345678               ; end of row: patched
+292e8: jne 0x2928c
+292ea: add ebp,0x10
+292ed: cmp edi,0x12345678               ; end of picture: patched
+292f3: jne 0x2923c</code></pre>
+<p><code>edx</code> holds u in its upper and v in its lower half, both
+8.8 fixed point, and <code>esi</code> the two steps in the same format:
+one 32-bit add advances both. The carry from v leaks into the lowest bit
+of u, 1/256 of a texel, and nobody can see it (the port keeps it).
+Rotating by 16 brings either high byte into <code>dh</code>. With
+<code>ebp</code> walking the table of rows, all registers are used up,
+so the loop has <strong>no counter</strong>: it compares
+<code>edi</code> with an end address written into the
+<code>cmp</code>.</p>
+<p>The picture is its own feedback buffer: the new pixel is the noise
+mixed into the old one, 1 part in 16. That is what draws the hair-like
+streaks: they are the noise smeared along the motion. Port:
+<code>renderPass()</code> in <code>web/fx/fx02.js</code>.</p>
+<h2 id="9-averaging-four-pixels-with-one-add-0x5a8b3-fx10">9. Averaging
+four pixels with one add (0x5a8b3, fx10)</h2>
+<p>The red vortex uses the same loop (<code>0x5a878</code>) without the
+table and mixes afterwards:</p>
+<pre><code>5a8b3: rol eax,0x10                     ; four new texels
+5a8b6: add edi,0x4
+5a8b9: add eax,[edi]                    ; + the four old pixels
+5a8bb: shr eax,1
+5a8bd: and eax,0x7f7f7f7f               ; four averages
+5a8c2: mov [edi],eax</code></pre>
+<p>At load the texture was halved to 7 bits per byte, so a sum of two
+never overflows into its neighbour; the shift moves one bit across each
+border and the mask removes it. Then the finished 128x120 picture is
+copied <strong>back into the texture</strong> (<code>0x5abee</code>, at
+column 70, row 70). The next picture zooms into it again. The spiral is
+nothing but this loop: the code has no line that draws one.</p>
+<h2 id="10-a-tunnel-of-straight-texture-lines-0x49243-0x494d4-fx4">10. A
+tunnel of straight texture lines (0x49243, 0x494d4, fx4)</h2>
+<p>Two rings of 100 points are rotated and projected, then row j of the
+picture is the straight texture line from point j of the first ring to
+point j of the second. The per-picture values are written into the loop
+before it starts:</p>
+<pre><code>491af: mov eax,[0x3030d]                ; centre of the ring
+491b4: mov ebx,[0x30311]
+491ba: mov [0x492e3],eax                ; -&gt; add eax,imm at 0x492e2
+491bf: mov [0x492e9],ebx                ; -&gt; add ebx,imm at 0x492e7
+...
+492c2: xchg ebx,eax
+492c3: cdq
+492c4: shl eax,0xa
+492c7: idiv ecx                         ; divide by depth
+...
+492d0: imul eax,eax,0x12345678          ; scale:    patched
+492d6: imul ebx,ebx,0x12345678
+492dc: sar eax,0xa
+492df: sar ebx,0xa
+492e2: add eax,0x12345678               ; centre x: patched
+492e7: add ebx,0x12345678               ; centre y: patched</code></pre>
+<p>Seventeen of the 27 placeholders are in this routine and its second
+copy for the other ring. One of the copies has <code>0xbc614e</code>
+instead in three places, which is 12345678 in decimal: someone forgot an
+<code>h</code>.</p>
+<p>The brightness of a row comes from its change in depth, and is again
+a patched constant:</p>
+<pre><code>4948a: cdq
+4948b: xor eax,edx                      ; absolute value (one off for negative numbers)
+4948d: shr eax,0x8
+49490: movzx eax,byte [eax+0x478e3]
+49497: imul eax,eax,0x1010101           ; the same shade in all four bytes
+4949d: mov [0x49511],eax                ; -&gt; constant at 0x4950f
+...
+494d4: mov al,dh                        ; eax = v:u
+494d6: mov ah,bh
+494d8: add edx,esi                      ; u += du
+494da: mov cl,[eax+0x35351]
+494e0: add ebx,ebp                      ; v += dv
+...
+4950f: add ecx,0x11112222               ; + shade, patched
+49515: rol ecx,0x10
+49518: mov [edi],ecx</code></pre>
+<p>The texture has 32 colours and the shades are multiples of 32, so the
+add picks a darker or lighter copy of the palette and can never carry
+from one pixel into the next. Four pixels are lit by one
+instruction.</p>
+<h2 id="11-two-moving-pictures-in-one-byte-0x4bce6-fx5">11. Two moving
+pictures in one byte (0x4bce6, fx5)</h2>
+<pre><code>4bce6: mov bl,[ebp+0x0]                 ; squared distance from a moving centre
+4bce9: mov edx,[ebx*4+0x4ae65]          ; ring table 1: displacement in the picture
+4bcf0: push ebx
+4bcf1: mov al,[esi+edx*1]
+4bcf4: mov bl,[edi]                     ; what is on the screen now
+4bcf6: and bl,0xf                       ; low nibble = picture 1
+4bcf9: add al,bl
+4bcfb: add al,bl
+4bcfd: add al,bl
+4bcff: shr al,0x2                       ; (new + 3 * old) / 4
+4bd02: pop ebx
+4bd03: mov edx,[ebx*4+0x4b269]          ; ring table 2: displacement the other way
+4bd0a: mov ah,[esi+edx*1]
+4bd0d: mov bl,[edi]
+4bd0f: shr bl,0x4                       ; high nibble = picture 2
+4bd12: add ah,bl
+4bd14: add ah,bl
+4bd16: add ah,bl
+4bd18: shr ah,0x2
+4bd1b: shl ah,0x4
+4bd1e: add al,ah                        ; both in one byte
+4bd20: mov ah,al                        ; and two pixels wide
+4bd22: mov [edi],ax</code></pre>
+<p>The marble effect shows the same 16-colour picture twice, displaced
+by two different ripples, and each copy leaves its own trail. There is
+no buffer: the previous picture is read back from video memory. The two
+layers are never blended either. They stay separate as two nibbles, and
+the 256 palette entries are all 16x16 averages of the two layers'
+colours (<code>0x4be30</code>), so <strong>the palette does the
+transparency</strong>.</p>
+<h2
+id="12-four-bit-fields-one-palette-that-adds-them-up-0x4d9c2-0x4d5ca-fx7">12.
+Four bit fields, one palette that adds them up (0x4d9c2, 0x4d5ca,
+fx7)</h2>
+<p>Each texel of the coloured ring is the sum of four independent wave
+patterns with four levels each:</p>
+<pre><code>4d9c2: and al,0xc0                      ; pattern 1: 2 bits
+4d9c4: ror al,0x2                       ; -&gt; bits 4-5
+4d9c7: mov [0x4c5ed],al
+...
+4da66: and al,0xc0
+4da68: or al,[0x4c5ed]                  ; pattern 4 in bits 6-7, plus the three others
+4da6e: or al,[0x4c5ee]
+4da74: or al,[0x4c5ef]</code></pre>
+<p>The palette start-up (<code>0x4d5ca</code>) runs four nested loops of
+4 over a table of 16 colours, one group of four per pattern, and stores
+half the sum, limited to 63: 256 entries = every possible combination.
+So the <code>or</code> of two-bit fields is an addition of four colours,
+done by the video card.</p>
+<p>The texture is a ring of 256 rows. Only <strong>one new row per
+tick</strong> is computed, and the zoom is an offset: the map gives a
+texel for each screen position, adding <code>ticks &lt;&lt; 8</code>
+with a 16-bit wrap moves every pixel one row deeper.</p>
+<h2
+id="13-liquid-from-a-height-map-a-pointer-per-height-0x50f00-fx8">13.
+Liquid from a height map: a pointer per height (0x50f00, fx8)</h2>
+<pre><code>50f00: mov dl,[ebp+0x2]                 ; height of this pixel
+50f03: mov ebx,[edx*4+0x4e6c6]          ; displacement for that height
+50f0a: mov al,[esi+ebx*1+0x2]           ; texel, displaced
+50f0e: add al,[edx+0x4e25a]             ; + shade for that height
+50f14: mov dl,[ebp+0x3]
+50f17: mov ebx,[edx*4+0x4e6c6]
+50f1e: mov ah,[esi+ebx*1+0x3]
+50f22: add ah,[edx+0x4e25a]
+50f28: rol eax,0x10</code></pre>
+<p>The orange blob looks like an environment-mapped surface. There is no
+normal and no light: the height map is a sum of four sines, the height
+selects one of 256 displacements and one of 256 shades, and that is all.
+The displacements are complete memory offsets (row and column in one
+number, rebuilt for each picture at <code>0x510e6</code>), so a
+displaced texel costs one indexed load. As in the tunnel the shade
+selects a 32-colour block of the palette.</p>
+<p>The height map (<code>0x50f6c</code>) writes its four sine steps into
+the <code>add</code> instructions first. Its inner loop also uses
+<code>edx</code> as scratch, although the outer loop keeps the first
+sine's phase there: every row therefore continues from the last height
+of the row above instead of from its own phase. It looks like an
+accident, and it is part of the look; the port does the same.</p>
+<h2
+id="14-a-twisted-column-and-the-text-through-it-0x69c54-0x69d66-fx11">14.
+A twisted column and the text through it (0x69c54, 0x69d66, fx11)</h2>
+<p>The column is a square prism that has a different angle on every row.
+Its four corners are projected to x positions, and each face is one
+horizontal span:</p>
+<pre><code>69c4f: mov eax,[0x696b6]                ; left edge
+69c54: cmp eax,[0x696ba]                ; right edge
+69c5a: jge 0x69cc9                      ; the back faces run from right to left: skip
+...
+69c95: mov eax,0x40                     ; 64 texels ...
+69c9a: cdq
+69c9b: shl eax,0x10
+69c9e: idiv ecx                         ; ... over the width
+...
+69ca8: mov edx,[0x5b349]                ; angle of the face
+69cae: add edx,0x80
+69cb4: and dl,0xf0                      ; upper bits of the angle = brightness
+69cb7: mov eax,ebp
+69cb9: shr eax,0x10
+69cbc: mov al,[esi+eax*1]               ; texel, 16 colours
+69cbf: or al,dl                         ; shade in the upper nibble
+69cc1: mov [edi],al</code></pre>
+<p>One comparison removes the hidden faces, and at most two are left, so
+no sorting is needed. The lighting is the angle itself, moved into the
+upper nibble; the palette holds 16 brightnesses of 16 colours.</p>
+<p>The text is not drawn over the column but <strong>between</strong>
+its pixels, in a checkerboard, and the checkerboard comes from the plane
+register instead of a test per pixel:</p>
+<pre><code>6a0a5: mov byte [0x5b343],0xa           ; column, even lines: planes 1 and 3
+6a0ac: mov byte [0x5b344],0x5           ; column, odd lines:  planes 0 and 2
+...
+69d66: mov ah,[0x5b343]
+69d6c: mov al,0x2
+69d6e: mov dx,0x3c4
+69d72: out dx,ax
+...
+69daf: mov [edi],eax                    ; eight pixels on this line ...
+69db1: mov [edi+0x4],ebx
+69db4: mov [edi+0xa0],eax               ; ... and on the next but one
+69dba: mov [edi+0xa4],ebx</code></pre>
+<p>The text then goes into the remaining plane of each line (four
+passes, from <code>0x69e42</code>). Every pixel of the 320x400 screen is
+written once, and the eye mixes text and column.</p>
+<h2 id="15-a-picture-loader-that-needs-no-format-0x7abad-fx12">15. A
+picture loader that needs no format (0x7abad, fx12)</h2>
+<pre><code>7abad: mov eax,ebx
+7abaf: shr eax,0x2
+7abb2: imul edi,eax,0x50                ; row = block / 4
+7abb5: add edi,0xa0c8f
+7abbb: sub edi,[0x18]
+7abc0: imul esi,ebx,0x50                ; block = 80 bytes of the file
+7abc3: add esi,[0x7ac0c]
+7abc9: add esi,0x3a                     ; skip header and palette
+7abcc: mov cl,bl
+7abce: and cl,0x3                       ; plane = block &amp; 3
+7abd1: mov ax,0x102
+7abd5: shl ah,cl                        ; 0x3c4 value: register 2, mask 1 &lt;&lt; plane
+7abd7: mov dx,0x3c4
+7abdb: out dx,ax
+7abdd: mov ecx,0x50
+7abe2: rep movs byte [edi],byte [esi]
+7abe4: inc ebx
+7abe5: cmp ebx,0x320                    ; 200 rows * 4 planes
+7abeb: jb 0x7abad</code></pre>
+<p>The last picture is a 640x200 16-colour image stored as it lies in
+video memory. The CRTC doubles its lines. The start address,
+<code>0xa0c8f</code>, is 40 rows down plus 15 bytes: the position on the
+screen is one constant.</p>
+<hr />
+<h2 id="left-in-the-program">Left in the program</h2>
+<p>Small things that are easy to miss, all from the code, none of them
+seen running by me:</p>
+<ul>
+<li><strong>Hold the space bar to see how much time is left.</strong>
+After drawing, the effects do this:</li>
+</ul>
+<pre><code>295a1: in al,0x60
+295a3: cmp al,0x39                      ; space bar held?
+295a5: jne 0x295c4
+295ab: mov al,0x0
+295ad: mov dx,0x3c8
+295b1: out dx,al
+295b2: inc dx
+295b4: mov al,0x20                      ; colour 0 = (32, 16, 48), a purple
+295b6: out dx,al
+295b7: mov al,0x10
+295b9: out dx,al
+295ba: mov al,0x30
+295bc: out dx,al</code></pre>
+<p>and after the retrace set colour 0 back to black. The border and
+every black pixel turn purple from the moment the work is done until the
+frame ends: the size of the purple part is the spare time. It is a
+programmer's meter that stayed in the finished demo, in 17 places. The
+port does not have it.</p>
+<ul>
+<li><strong>Escape skips an effect</strong>
+(<code>in al,0x60 / cmp al,1</code>, 11 places). <code>INFOFILE</code>
+says "don't press esc.. sorry."</li>
+<li><strong>The demo cannot end.</strong> The last effect waits
+with</li>
+</ul>
+<pre><code>7abed: cmp word [0x3575],0x3b
+7abf4: jne 0x7abed</code></pre>
+<p>which compares <em>two</em> bytes, but the music player stores the
+position in both of them:</p>
+<pre><code>3e93: inc byte [0x3575]
+3e99: movzx eax,byte [0x3575]
+3ea0: cmp al,[0xe7e]                    ; past the last order? back to 0
+3ea6: jne 0x3eb3
+3eac: xor eax,eax
+3eae: mov [0x3575],al
+3eb3: mov [0x3576],al                   ; the second byte</code></pre>
+<p>At position 0x3b the word is <code>0x3b3b</code>, never
+<code>0x003b</code>. With a GUS the picture stays for good and the music
+starts again; only without sound, where the effects count the rows
+themselves and leave the second byte 0, does the demo return to DOS.</p>
+<ul>
+<li><strong>A missing <code>ret</code>.</strong> The routine that
+converts the third logo's colours (<code>0xd86c</code>) runs on into the
+next one (<code>0xd8ad</code>), which converts the same picture again
+with the next colour table:</li>
+</ul>
+<pre><code>d8aa: dec ecx
+d8ab: jne 0xd87d
+d8ad: mov edi,[0xd193]                  ; the next routine</code></pre>
+<p>The second result is what is shown, so the "wrong" table is the one
+the original shows, and the port uses it.</p>
+<ul>
+<li><strong>A pointer nobody follows.</strong> The marble loop keeps a
+second position, <code>[0x4a42c]</code>, up to date for every pixel
+(<code>0x4bd27</code>). The image has three references to that address
+and all three only write it.</li>
+</ul>
+</body>
+</html>

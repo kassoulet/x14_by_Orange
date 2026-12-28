@@ -21,6 +21,7 @@ Code Hoplite, music Dune (`X14.S3M`), graphics Der Piipo. Original files untouch
 - `DATA.DAT`: 932 KB, blobs read by absolute or from-the-end offsets.
 - `X14.S3M`, `INFOFILE`, `FILE_ID.DIZ`. Needs a 386+, GUS optional.
 - `AO070295.EXE`: copy of an unrelated small executable, not analysed.
+- `WRITEUP-effects.md`: how each effect works, and what is exact. `WRITEUP-asm.md`: fifteen pieces of the original's code. Published as HTML next to the player (`web/writeups/`); after editing one, regenerate with `../../tools/mkwriteups.sh . web` (shared script of the workspace, needs pandoc).
 
 ## Run and test
 
@@ -137,6 +138,6 @@ The "RGB pixels" button (key R) merges the R, G, B scanline triplets of fx0 and 
 - The music loops to order 0 after order 62.
 - The port keeps the final picture on screen and stops at the end of the S3M (250.4 s) instead of looping.
 
-- **The top 40 lines of the final screen are black, no white pixels.** (An earlier revision of this port showed white fx11-text leftovers there and claimed it was faithful: wrong.) fx12 does set a BIOS mode: its first instructions put 0x12 in [0xe0] and call the extender's int 33h gate (int 10h ax=0012, flat 0x7aba4), which clears all four planes; plane 0 is therefore 0 outside the picture, exactly like planes 1-3 are 1 (colour 14 = black). The unmodified original in dosbox-x shows the same (top 120 screenshot rows all black at 224-250 s).
+- **The top 40 lines of the final screen are black, no white pixels.** (An earlier revision of this port showed white fx11-text leftovers there and claimed it was faithful: wrong.) fx12 does set a BIOS mode: its first instructions put 0x12 in [0xe0] and call the extender's int 33h gate (int 10h ax=0012, flat 0x7aaef), which clears all four planes; plane 0 is therefore 0 outside the picture, exactly like planes 1-3 are 1 (colour 14 = black). The unmodified original in dosbox-x shows the same (top 120 screenshot rows all black at 224-250 s).
 
 More detail (oracle runs, tick models, per-effect residuals, the old long status paragraphs verbatim): `re/NOTES.md`.
